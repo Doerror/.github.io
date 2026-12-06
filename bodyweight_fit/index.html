@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>自重トレ 15min</title>
+  <meta name="theme-color" content="#1d8cf8" />
+  <meta name="description" content="カレンダーとタイマーで続ける自重トレーニングアプリ" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="自重トレ15min" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef7ff',
+              100: '#d9edff',
+              500: '#1d8cf8',
+              600: '#0d74e7',
+              700: '#0b5cc4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* モバイル向けの滑らかなスクロールとタップハイライト抑制 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+      min-height: 100dvh;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    /* リングタイマー用アニメーション */
+    .timer-ring-circle {
+      transition: stroke-dashoffset 0.2s linear, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-200 min-h-screen flex justify-center">
+
+  <!-- モバイルファーストのメインコンテナ（最大幅480px・片手操作最適化） -->
+  <div id="app" class="w-full max-w-[480px] bg-slate-50 dark:bg-slate-900 min-h-screen shadow-2xl flex flex-col relative pb-48">
+
+    <!-- ヘッダーバー -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-brand-500 to-emerald-500 flex items-center justify-center text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-tight">自重トレ 15min</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">体力維持・筋肥大 カレンダー</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 累計達成バッジ -->
+        <div class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-1">
+          <span class="text-xs">🔥</span>
+          <span id="total-completed-badge" class="text-xs font-bold text-emerald-700 dark:text-emerald-300">0日達成</span>
+        </div>
+
+        <!-- テーマ切替ボタン -->
+        <button id="theme-toggle-btn" type="button" aria-label="テーマ切替" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"></circle>
+            <path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツエリア -->
+    <main class="flex-1 px-4 pt-3 space-y-4">
+
+      <!-- 1. 月間カレンダーセクション -->
+      <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70">
+        <!-- カレンダー操作ヘッダー -->
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-1">
+            <button id="prev-month-btn" type="button" aria-label="前月" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h2 id="calendar-month-label" class="text-base font-extrabold tracking-tight px-1">2026年 12月</h2>
+            <button id="next-month-btn" type="button" aria-label="翌月" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <button id="today-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-50 dark:bg-brand-500/20 text-brand-600 dark:text-brand-100 hover:bg-brand-100 transition active:scale-95">
+            今日へ戻る
+          </button>
+        </div>
+
+        <!-- 曜日ヘッダー -->
+        <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 dark:text-slate-500 mb-1.5">
+          <div class="text-rose-400">日</div>
+          <div>月</div>
+          <div>火</div>
+          <div>水</div>
+          <div>木</div>
+          <div>金</div>
+          <div class="text-sky-400">土</div>
+        </div>
+
+        <!-- 日付グリッド（JSで動的生成） -->
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+
+        <!-- 凡例（ドットの意味） -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>下半身</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>上半身</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-500"></span>全身持久</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600"></span>超回復</span>
+          </div>
+          <span class="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">✓ 完了済</span>
+        </div>
+      </section>
+
+      <!-- 2. 選択日のトレーニングプラン詳細 -->
+      <section id="plan-section" class="space-y-3">
+        <!-- 日付・プラン概要バナー -->
+        <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="selected-date-text" class="text-sm font-bold text-slate-500 dark:text-slate-400">12月6日 (日)</span>
+                <span id="plan-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
+                  下半身・体幹メイン
+                </span>
+              </div>
+              <h3 id="plan-title" class="text-lg font-extrabold mt-1 leading-snug">下半身・体幹集中メニュー（約15〜20分）</h3>
+            </div>
+
+            <!-- 完了チェックトグルボタン -->
+            <button id="toggle-complete-btn" type="button" class="shrink-0 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition active:scale-95 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+              <span id="complete-btn-icon">○</span>
+              <span id="complete-btn-label">完了にする</span>
+            </button>
+          </div>
+
+          <p id="plan-description" class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+            器具なしでも「3秒かけて下ろし、1秒で上げる」スロー動作を意識することで、筋肥大に十分な刺激が入ります。
+          </p>
+
+          <!-- プラン切替ピル -->
+          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span class="text-[11px] font-bold text-slate-400 shrink-0 mr-1">メニュー変更:</span>
+            <button type="button" data-plan-override="auto" class="plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0">自動推奨</button>
+            <button type="button" data-plan-override="lower" class="plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0">下半身</button>
+            <button type="button" data-plan-override="upper" class="plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0">上半身</button>
+            <button type="button" data-plan-override="full" class="plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0">全身持久</button>
+            <button type="button" data-plan-override="rest" class="plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0">休息・ストレッチ</button>
+          </div>
+        </div>
+
+        <!-- 種目カードリスト（JSで動的描画） -->
+        <div id="exercise-list" class="space-y-3"></div>
+      </section>
+
+    </main>
+
+    <!-- 3. 画面下部固定：統合スマートタイマー＆テンポガイドパネル -->
+    <div id="timer-dock" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-40 px-3 pt-1 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pointer-events-none">
+      <div class="pointer-events-auto bg-slate-900/95 dark:bg-slate-950/95 text-white backdrop-blur-xl rounded-3xl p-3.5 shadow-2xl border border-slate-700/80">
+
+        <!-- モード切替タブ -->
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex bg-slate-800 p-1 rounded-xl text-xs font-bold">
+            <button id="mode-countdown-btn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-500 text-white transition">
+              ⏱ キープ / 休憩計測
+            </button>
+            <button id="mode-tempo-btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+              🎵 3秒-1秒 テンポ
+            </button>
+          </div>
+
+          <!-- サウンドON/OFFボタン -->
+          <button id="sound-toggle-btn" type="button" aria-label="音声ガイド切替" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700 transition flex items-center gap-1 text-xs font-bold">
+            <span id="sound-icon">🔊</span>
+            <span id="sound-label" class="text-[11px]">音ON</span>
+          </button>
+        </div>
+
+        <!-- A. カウントダウンタイマー表示ビュー -->
+        <div id="countdown-view" class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="relative w-16 h-16 flex items-center justify-center shrink-0">
+              <svg class="w-16 h-16" viewBox="0 0 68 68">
+                <circle cx="34" cy="34" r="29" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="5"></circle>
+                <circle id="timer-ring" class="timer-ring-circle" cx="34" cy="34" r="29" fill="none" stroke="#1d8cf8" stroke-width="5" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="0"></circle>
+              </svg>
+              <span id="timer-display" class="absolute font-mono text-lg font-extrabold tracking-tight">00:45</span>
+            </div>
+
+            <div class="min-w-0">
+              <p id="timer-context-label" class="text-xs font-bold text-brand-100 truncate">休憩 / キープタイマー</p>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <button type="button" data-preset="30" class="preset-sec-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 active:scale-95 transition">30秒</button>
+                <button type="button" data-preset="45" class="preset-sec-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 active:scale-95 transition">45秒</button>
+                <button type="button" data-preset="60" class="preset-sec-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 active:scale-95 transition">60秒</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="timer-reset-btn" type="button" aria-label="リセット" class="p-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+            <button id="timer-start-btn" type="button" class="px-5 py-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-extrabold text-sm shadow-lg shadow-brand-500/30 active:scale-95 transition min-w-[84px]">
+              開始
+            </button>
+          </div>
+        </div>
+
+        <!-- B. スローテンポガイド（3秒下ろす・1秒上げる）ビュー -->
+        <div id="tempo-view" class="hidden space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="tempo-phase-badge" class="px-2 py-0.5 rounded-md text-xs font-extrabold bg-amber-500/20 text-amber-300">準備OK</span>
+                <span id="tempo-rep-count" class="text-xs font-bold text-slate-300">レップ数: 0 回</span>
+              </div>
+              <p id="tempo-instruction" class="text-xs text-slate-400 mt-0.5">3秒かけてゆっくり下ろし、1秒で力強く上げます</p>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="tempo-reset-btn" type="button" class="p-2.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-bold">0に戻す</button>
+              <button id="tempo-toggle-btn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs shadow-lg shadow-emerald-500/25 active:scale-95 transition">
+                リズム開始
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+            <div id="beat-1" class="h-2.5 rounded-full bg-slate-800 transition-all duration-150"></div>
+            <div id="beat-2" class="h-2.5 rounded-full bg-slate-800 transition-all duration-150"></div>
+            <div id="beat-3" class="h-2.5 rounded-full bg-slate-800 transition-all duration-150"></div>
+            <div id="beat-4" class="h-2.5 rounded-full bg-slate-800 transition-all duration-150"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- カスタム通知トースト -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+      <div id="toast-inner" class="px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold shadow-xl flex items-center gap-2 whitespace-nowrap">
+        <span id="toast-icon">✅</span>
+        <span id="toast-msg">メッセージ</span>
+      </div>
+    </div>
+
+    <!-- 4. フォーム図解モーダル（別画面オーバーレイ：開始姿勢＆動作後の姿勢2枚表示） -->
+    <div id="form-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm transition-opacity" role="dialog" aria-modal="true" aria-labelledby="modal-ex-title">
+      <div id="form-modal-card" class="w-full max-w-[460px] max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
+
+        <!-- モーダルヘッダー -->
+        <div class="px-4 py-3.5 bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0">
+            <span id="modal-ex-target" class="inline-block text-[11px] font-bold text-brand-600 dark:text-brand-100 bg-brand-50 dark:bg-brand-500/20 px-2 py-0.5 rounded-md">ターゲット部位</span>
+            <h3 id="modal-ex-title" class="text-base font-extrabold truncate mt-0.5">種目名</h3>
+          </div>
+          <button id="close-modal-x-btn" type="button" aria-label="閉じる" class="w-9 h-9 rounded-2xl bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 flex items-center justify-center font-extrabold text-lg shrink-0 active:scale-95 transition">
+            ×
+          </button>
+        </div>
+
+        <!-- モーダルスクロール本体 -->
+        <div class="p-4 overflow-y-auto space-y-3.5 flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- 1枚目：開始姿勢 -->
+            <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 p-3 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-[11px] font-extrabold">① 開始姿勢</span>
+                <span class="text-[10px] font-bold text-slate-400">スタート</span>
+              </div>
+              <div id="modal-svg-start" class="w-full aspect-[4/3] rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-700/80 flex items-center justify-center overflow-hidden p-1"></div>
+              <p id="modal-caption-start" class="text-xs text-slate-700 dark:text-slate-200 font-medium mt-2 leading-relaxed">
+                開始姿勢のポイント説明
+              </p>
+            </div>
+
+            <!-- 2枚目：動作後の姿勢 -->
+            <div class="rounded-2xl bg-brand-50/40 dark:bg-brand-500/10 border border-brand-200/80 dark:border-brand-500/30 p-3 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded-lg bg-brand-500 text-white text-[11px] font-extrabold">② 動作後の姿勢</span>
+                <span class="text-[10px] font-bold text-brand-600 dark:text-brand-100">フィニッシュ</span>
+              </div>
+              <div id="modal-svg-end" class="w-full aspect-[4/3] rounded-xl bg-white dark:bg-slate-900 border border-brand-200/60 dark:border-brand-500/30 flex items-center justify-center overflow-hidden p-1"></div>
+              <p id="modal-caption-end" class="text-xs text-slate-700 dark:text-slate-200 font-medium mt-2 leading-relaxed">
+                動作後の姿勢のポイント説明
+              </p>
+            </div>
+          </div>
+
+          <!-- 意識すべき筋肉＆共通アドバイス -->
+          <div class="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-3 flex items-start gap-2.5">
+            <span class="text-base shrink-0 mt-0.5">🎯</span>
+            <div class="text-xs leading-relaxed">
+              <p class="font-extrabold text-amber-800 dark:text-amber-300">効かせるコツ（赤い部分が意識する筋肉）</p>
+              <p id="modal-ex-advice" class="text-slate-700 dark:text-slate-200 mt-0.5">アドバイス文</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- モーダルフッター -->
+        <div class="p-3.5 bg-slate-50 dark:bg-slate-800/90 border-t border-slate-200/80 dark:border-slate-700 shrink-0">
+          <button id="close-modal-bottom-btn" type="button" class="w-full py-3 rounded-2xl bg-slate-900 dark:bg-brand-500 hover:opacity-95 text-white font-extrabold text-sm shadow-md active:scale-98 transition">
+            メニューに戻る
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. トレーニングプラン＆種目マスタデータ
+    // ==========================================
+    const PLAN_TEMPLATES = {
+      lower: {
+        key: 'lower',
+        label: '下半身・体幹メイン',
+        shortLabel: '下半身',
+        dotClass: 'bg-blue-500',
+        badgeClass: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
+        title: '下半身・体幹集中メニュー（約15〜20分）',
+        description: '大きな筋肉が集まる下半身を「3秒下ろす・1秒上げる」スロー動作で丁寧に刺激し、基礎体力と筋肥大を狙います。',
+        exercises: [
+          {
+            id: 'sq',
+            name: '自重スクワット',
+            target: '太もも・お尻',
+            repsText: '10〜15回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 60,
+            tempoTip: '3秒かけてお尻を後ろへ引き、1秒で立ち上がる',
+            formPoint: '膝がつま先より前に出すぎないよう、かかと重心で背筋をまっすぐ保ちます。'
+          },
+          {
+            id: 'lunge',
+            name: 'リバースランジ',
+            target: 'お尻・太もも裏・体幹',
+            repsText: '片脚8〜10回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 60,
+            tempoTip: '片脚を後ろへ引き、3秒かけて真下に腰を落とす',
+            formPoint: '上体を起こしたまま前脚のかかとで床を押し、左右バランスよく行います。'
+          },
+          {
+            id: 'wallsit',
+            name: 'ウォールシット（壁座り）',
+            target: '大腿四頭筋・筋持久力',
+            repsText: '30〜45秒 × 3セット',
+            sets: 3,
+            workSeconds: 40,
+            restSeconds: 45,
+            tempoTip: '呼吸を止めず、太もも前面に熱さを感じる位置で静止',
+            formPoint: '壁に背中と後頭部をつけ、膝の角度を約90度に保ちます。'
+          }
+        ]
+      },
+      upper: {
+        key: 'upper',
+        label: '上半身・体幹メイン',
+        shortLabel: '上半身',
+        dotClass: 'bg-amber-500',
+        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+        title: '上半身・体幹ビルドメニュー（約15〜20分）',
+        description: '胸・腕・体幹・背中を器具なしで鍛えます。きつい場合は膝つきや壁押しでフォームを優先してOKです。',
+        exercises: [
+          {
+            id: 'kneepushup',
+            name: 'ニー・プッシュアップ（膝つき腕立て）',
+            target: '大胸筋・二の腕・体幹',
+            repsText: '8〜12回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 60,
+            tempoTip: '3秒かけて胸を床に近づけ、1秒で押し上げる',
+            formPoint: '頭から膝まで一直線にし、脇を広げすぎず約45度の角度で肘を曲げます。'
+          },
+          {
+            id: 'plank',
+            name: 'フォアアーム・プランク',
+            target: '腹直筋・腹横筋・体幹全体',
+            repsText: '30〜45秒 × 3セット',
+            sets: 3,
+            workSeconds: 40,
+            restSeconds: 45,
+            tempoTip: 'おへそを背骨へ引き込み、浅い呼吸を継続',
+            formPoint: '肩の真下に肘をつき、お尻が高くなりすぎたり腰が反ったりしないよう一直線をキープ。'
+          },
+          {
+            id: 'backext',
+            name: 'バックエクステンション',
+            target: '脊柱起立筋・お尻',
+            repsText: '12〜15回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 45,
+            tempoTip: '反動をつけず、背中で上体を起こして1秒キープ',
+            formPoint: 'うつ伏せから首を反らしすぎず、目線は斜め下に向けて背中の筋肉を使います。'
+          }
+        ]
+      },
+      full: {
+        key: 'full',
+        label: '全身持久・体幹メイン',
+        shortLabel: '全身持久',
+        dotClass: 'bg-purple-500',
+        badgeClass: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
+        title: '全身連動＆体力維持メニュー（約15〜20分）',
+        description: '全身の大きな筋肉と体幹を連動させ、心肺機能（スタミナ）と筋持久力を効率よく高める日です。',
+        exercises: [
+          {
+            id: 'widesquat',
+            name: 'ワイドスクワット',
+            target: '内もも・お尻・太もも',
+            repsText: '12〜15回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 45,
+            tempoTip: '3秒かけて真下に沈み、1秒で内ももを締めて立つ',
+            formPoint: '足を肩幅より広く開いてつま先をやや外に向け、膝とつま先の向きを揃えます。'
+          },
+          {
+            id: 'wallpushup',
+            name: 'ウォール・プッシュアップ',
+            target: '胸・肩・二の腕',
+            repsText: '12〜15回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 45,
+            tempoTip: '3秒で胸を壁へ近づけ、手のひら全体で押し返す',
+            formPoint: 'かかとを少し浮かせて体を一直線にし、体幹をぶらさずに動かします。'
+          },
+          {
+            id: 'birddog',
+            name: 'バードドッグ',
+            target: '体幹・背中・お尻',
+            repsText: '左右交互 8〜10回 × 3セット',
+            sets: 3,
+            workSeconds: 0,
+            restSeconds: 45,
+            tempoTip: '対角の手足をゆっくり伸ばし、先端で1〜2秒静止',
+            formPoint: '四つん這いから腰が左右にブレないよう、お腹に軽く力を入れて動作します。'
+          }
+        ]
+      },
+      rest: {
+        key: 'rest',
+        label: '超回復・ストレッチ日',
+        shortLabel: '超回復',
+        dotClass: 'bg-slate-300 dark:bg-slate-600',
+        badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
+        title: '筋肉の超回復＆コンディショニング日',
+        description: '筋肉はトレーニング後の休息中に修復されて強くなります。今日は無理な筋トレを控え、軽いストレッチで血流を促しましょう。',
+        exercises: [
+          {
+            id: 'stretch_hip',
+            name: '股関節前面ストレッチ',
+            target: '腸腰筋・太もも前側',
+            repsText: '片側30秒 × 2セット',
+            sets: 2,
+            workSeconds: 30,
+            restSeconds: 15,
+            tempoTip: '痛みのない心地よい伸びを感じながら深呼吸',
+            formPoint: '片膝立ちから骨盤を前へスライドさせ、腰を反らしすぎないよう注意します。'
+          },
+          {
+            id: 'stretch_chest',
+            name: '胸・肩甲骨ほぐしストレッチ',
+            target: '大胸筋・肩甲骨まわり',
+            repsText: '30秒キープ × 2セット',
+            sets: 2,
+            workSeconds: 30,
+            restSeconds: 15,
+            tempoTip: '息を吐きながら肩を下げ、胸をやさしく開く',
+            formPoint: '背中の後ろで手を組むか壁に手をつき、デスクワークやスマホ姿勢をリセットします。'
+          }
+        ]
+      }
+    };
+
+    // 各種目の「開始姿勢」「動作後の姿勢」SVGイラスト＆ポイント定義
+    const EXERCISE_ILLUSTRATIONS = {
+      sq: {
+        startCaption: '足を肩幅より少し広めに開き、背筋をまっすぐ伸ばして正面を見ます。腕は胸の前で軽く組みます。',
+        endCaption: 'お尻を後ろへ引きながら、太ももが床と平行になるまで3秒かけて腰を落とします。膝がつま先より前に出すぎないよう注意。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="100" cy="26" r="11" fill="#38bdf8"/>
+            <path d="M100 39 L100 82" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M100 46 L122 56 L112 64" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 82 L94 107 L92 130" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 82 L108 107 L110 130" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M145 55 L145 92 M139 86 L145 93 L151 86" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="106" cy="54" r="11" fill="#38bdf8"/>
+            <path d="M102 66 L76 96" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M98 72 L126 70" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M76 96 L114 98" fill="none" stroke="#f43f5e" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M114 98 L108 130" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="74" cy="96" r="6" fill="#f43f5e" opacity="0.85"/>
+            <path d="M96 97 L96 107 L112 107" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="2 2"/>
+          </svg>
+        `
+      },
+      lunge: {
+        startCaption: '両足を揃えてまっすぐ立ち、手は腰または胸の前で軽く構えます。視線はまっすぐ前へ。',
+        endCaption: '片脚を大きく後ろへ引き、前後の膝が約90度になるまで腰を真下に落とします。前脚のかかとで床を押して戻ります。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="100" cy="26" r="11" fill="#38bdf8"/>
+            <path d="M100 39 L100 82" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M100 48 L92 66 L102 76" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 82 L100 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M84 115 L52 115 M58 110 L51 115 L58 120" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="104" cy="46" r="11" fill="#38bdf8"/>
+            <path d="M102 58 L98 94" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M101 66 L93 82 L102 90" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M98 94 L134 96" fill="none" stroke="#f43f5e" stroke-width="8" stroke-linecap="round"/>
+            <path d="M134 96 L134 130" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round"/>
+            <path d="M98 94 L72 124 L54 128" fill="none" stroke="#f43f5e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="96" cy="94" r="6" fill="#f43f5e" opacity="0.85"/>
+          </svg>
+        `
+      },
+      wallsit: {
+        startCaption: '壁に背中と後頭部をぴったりつけ、足を壁から一歩前に出して立ちます。',
+        endCaption: '背中を壁に滑らせるように腰を落とし、膝が90度・太ももが床と平行になった位置でピタッと静止します。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="56" y1="14" x2="56" y2="132" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="70" cy="28" r="11" fill="#38bdf8"/>
+            <path d="M66 40 L66 82" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M66 48 L68 78" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+            <path d="M66 82 L84 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M115 52 L115 88 M109 82 L115 89 L121 82" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="56" y1="14" x2="56" y2="132" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="70" cy="48" r="11" fill="#38bdf8"/>
+            <path d="M66 60 L66 96" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M66 68 L84 86" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+            <path d="M66 96 L108 96" fill="none" stroke="#f43f5e" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M108 96 L108 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M96 96 L96 108 L108 108" fill="none" stroke="#10b981" stroke-width="2"/>
+          </svg>
+        `
+      },
+      kneepushup: {
+        startCaption: '床に膝をつき、肩幅より少し広めに手をつきます。頭からお尻・膝までが一直線になるようお腹に力を入れます。',
+        endCaption: '脇を締め気味（約45度）にしながら、3秒かけて胸が床につくギリギリまで肘を曲げ、力強く押し戻します。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="126" x2="184" y2="126" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="146" cy="56" r="10" fill="#38bdf8"/>
+            <path d="M135 64 L66 118" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M128 70 L134 124" fill="none" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M66 118 L38 110" fill="none" stroke="#0284c7" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M164 74 L164 102 M159 97 L164 103 L169 97" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="126" x2="184" y2="126" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="152" cy="96" r="10" fill="#38bdf8"/>
+            <path d="M140 100 L66 120" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M138 101 L114 108" stroke="#f43f5e" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M130 103 L116 92 L134 124" fill="none" stroke="#f43f5e" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M66 120 L38 112" fill="none" stroke="#0284c7" stroke-width="6.5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      plank: {
+        startCaption: 'うつ伏せから肩の真下に肘をつき、前腕とつま先を床にセットします。',
+        endCaption: 'お尻を浮かせて頭からかかとまで一直線をキープ！おへそを背骨に引き込む意識で呼吸を続けます。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="124" x2="184" y2="124" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="152" cy="94" r="10" fill="#38bdf8"/>
+            <path d="M140 100 L78 118 L34 120" fill="none" stroke="#0284c7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M134 102 L134 121 L152 121" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M92 104 L92 80 M87 85 L92 79 L97 85" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="124" x2="184" y2="124" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="154" cy="84" r="10" fill="#38bdf8"/>
+            <path d="M142 88 L86 98" stroke="#f43f5e" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M86 98 L32 110 L32 122" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M136 90 L136 121 L154 121" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="32" y1="102" x2="156" y2="78" stroke="#10b981" stroke-width="1.8" stroke-dasharray="3 3"/>
+          </svg>
+        `
+      },
+      backext: {
+        startCaption: '床にうつ伏せになり、両手は顔の横または耳の後ろに軽く添えます。首の力を抜いて床を見ます。',
+        endCaption: '反動を使わず、背中の筋肉を使って胸を床からゆっくり浮かせて1秒止め、3秒かけて戻します。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="124" x2="184" y2="124" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="152" cy="112" r="9.5" fill="#38bdf8"/>
+            <path d="M140 116 L88 118 L28 120" fill="none" stroke="#0284c7" stroke-width="8" stroke-linecap="round"/>
+            <path d="M136 114 L148 104" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M154 96 L154 72 M149 77 L154 71 L159 77" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="124" x2="184" y2="124" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="148" cy="78" r="9.5" fill="#38bdf8"/>
+            <path d="M140 87 Q114 114 88 118" fill="none" stroke="#f43f5e" stroke-width="9" stroke-linecap="round"/>
+            <path d="M88 118 L28 120" fill="none" stroke="#0284c7" stroke-width="8" stroke-linecap="round"/>
+            <path d="M136 90 L146 74" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      widesquat: {
+        startCaption: '足を肩幅の1.5倍ほど大きく開き、つま先を45度外側へ向けます。背筋を伸ばして胸を張ります。',
+        endCaption: '膝とつま先を同じ方向に向けたまま、真下に腰を落とします。内ももの伸びを感じたら1秒で立ち上がります。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="100" cy="26" r="11" fill="#38bdf8"/>
+            <path d="M100 39 L100 80" stroke="#0284c7" stroke-width="10" stroke-linecap="round"/>
+            <path d="M84 48 L100 62 L116 48" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 80 L74 106 L64 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 80 L126 106 L136 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M158 56 L158 92 M153 86 L158 93 L163 86" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="100" cy="52" r="11" fill="#38bdf8"/>
+            <path d="M100 65 L100 100" stroke="#0284c7" stroke-width="10" stroke-linecap="round"/>
+            <path d="M84 72 L100 84 L116 72" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 100 L66 102" fill="none" stroke="#f43f5e" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M100 100 L134 102" fill="none" stroke="#f43f5e" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M66 102 L64 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M134 102 L136 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      wallpushup: {
+        startCaption: '壁から一歩離れて立ち、肩幅より少し広めに両手を壁につきます。かかとを少し浮かせて体を一直線にします。',
+        endCaption: '体をまっすぐ保ったまま肘を曲げ、3秒かけて胸と顔を壁に近づけます。手のひら全体で1秒で押し戻します。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="146" y1="14" x2="146" y2="132" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="104" cy="34" r="10.5" fill="#38bdf8"/>
+            <path d="M100 46 L72 130" stroke="#0284c7" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M96 56 L143 56" fill="none" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M112 76 L136 76 M131 71 L137 76 L131 81" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="146" y1="14" x2="146" y2="132" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="126" cy="42" r="10.5" fill="#38bdf8"/>
+            <path d="M118 52 L72 130" stroke="#0284c7" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M118 52 L106 72" stroke="#f43f5e" stroke-width="9" stroke-linecap="round"/>
+            <path d="M114 60 L102 74 L143 60" fill="none" stroke="#f43f5e" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      birddog: {
+        startCaption: '肩の真下に手首、股関節の真下に膝をつき、四つん這いになります。背中が丸まらないよう平らに保ちます。',
+        endCaption: '右手と左脚（対角の手足）を床と平行になるまでまっすぐ伸ばして2秒キープ！骨盤が傾かないようお腹を締めます。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="126" x2="184" y2="126" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="144" cy="68" r="10" fill="#38bdf8"/>
+            <path d="M132 74 L74 74" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M128 74 L128 124" fill="none" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M74 74 L74 124 L52 124" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M150 54 L176 54 M171 49 L177 54 L171 59" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M54 68 L26 68 M31 63 L25 68 L31 73" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="126" x2="184" y2="126" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="144" cy="68" r="10" fill="#38bdf8"/>
+            <path d="M132 74 L74 74" stroke="#f43f5e" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M128 74 L128 124" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+            <path d="M74 74 L74 124 L52 124" fill="none" stroke="#0284c7" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M132 72 L178 68" fill="none" stroke="#f43f5e" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M74 74 L22 72" fill="none" stroke="#f43f5e" stroke-width="7.5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      stretch_hip: {
+        startCaption: '片膝を床につき、もう片方の足を前に出して90度に曲げます。背筋を伸ばして両手を前膝に置きます。',
+        endCaption: '息を吐きながら骨盤をゆっくり前へスライドさせ、後ろ脚の付け根（腸腰筋）が心地よく伸びるところで30秒キープ。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="128" x2="184" y2="128" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="94" cy="40" r="10" fill="#38bdf8"/>
+            <path d="M94 52 L94 92" stroke="#0284c7" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M94 62 L116 84" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M94 92 L126 92 L126 126" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M94 92 L94 126 L62 126" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M108 72 L134 72 M129 67 L135 72 L129 77" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="16" y1="128" x2="184" y2="128" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="114" cy="44" r="10" fill="#38bdf8"/>
+            <path d="M114 56 L112 96" stroke="#0284c7" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M114 66 L136 86" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M112 96 L142 94 L142 126" fill="none" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M112 96 L74 126 L46 126" fill="none" stroke="#f43f5e" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      stretch_chest: {
+        startCaption: '背筋を伸ばして立ち（または座り）、背中の後ろで両手を軽く組みます。肩の力を抜きます。',
+        endCaption: '息を吐きながら肩甲骨を中央へ寄せ、組んだ手を斜め下へ引き下げて胸を大きく開き30秒キープします。',
+        startSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="104" cy="28" r="11" fill="#38bdf8"/>
+            <path d="M102 40 L100 84" stroke="#0284c7" stroke-width="9" stroke-linecap="round"/>
+            <path d="M100 48 L88 70 L94 84" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M100 84 L100 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M118 52 L140 44 M134 41 L141 44 L137 50" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `,
+        endSvg: `
+          <svg viewBox="0 0 200 150" class="w-full h-full">
+            <line x1="20" y1="132" x2="180" y2="132" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="108" cy="28" r="11" fill="#38bdf8"/>
+            <path d="M106 40 Q114 60 100 84" fill="none" stroke="#f43f5e" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M102 48 L74 86" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+            <path d="M100 84 L100 130" fill="none" stroke="#0284c7" stroke-width="7.5" stroke-linecap="round"/>
+          </svg>
+        `
+      }
+    };
+
+    // ==========================================
+    // 2. アプリ状態管理 & localStorage
+    // ==========================================
+    const STORAGE_KEY = 'bodyweight_fit_state_v1';
+
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDefaultPlanForDate(dateObj) {
+      const day = dateObj.getDay(); // 0:日, 1:月, 2:火, 3:水, 4:木, 5:金, 6:土
+      if (day === 1) return 'lower';
+      if (day === 4) return 'upper';
+      if (day === 6) return 'full';
+      return 'rest';
+    }
+
+    const todayObj = new Date();
+    const todayKey = formatDateKey(todayObj);
+
+    let appState = {
+      viewYear: todayObj.getFullYear(),
+      viewMonth: todayObj.getMonth(), // 0-indexed
+      selectedDateKey: todayKey,
+      completedDates: {},      // { 'YYYY-MM-DD': true }
+      planOverrides: {},       // { 'YYYY-MM-DD': 'lower' | 'upper' | 'full' | 'rest' | 'auto' }
+      setProgress: {},         // { 'YYYY-MM-DD_exId': [true, false, false] }
+      darkMode: false,
+      soundEnabled: true
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState = {
+            ...appState,
+            ...parsed,
+            completedDates: parsed.completedDates || {},
+            planOverrides: parsed.planOverrides || {},
+            setProgress: parsed.setProgress || {}
+          };
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          appState.darkMode = true;
+        }
+      } catch (err) {
+        console.warn('状態データの読み込みに失敗しました:', err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.warn('状態データの保存に失敗しました:', err);
+      }
+    }
+
+    // ==========================================
+    // 3. Web Audio API ビープ/リズム音生成（外部音源不要）
+    // ==========================================
+    let audioCtx = null;
+
+    function playTone(freq = 660, duration = 0.12, type = 'sine', gainVal = 0.18) {
+      if (!appState.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // 音声再生エラーは無視して進行を妨げない
+      }
+    }
+
+    // ==========================================
+    // 4. トースト通知表示（alert()の代替）
+    // ==========================================
+    let toastTimeout = null;
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2200);
+    }
+
+    // ==========================================
+    // 5. カレンダー描画ロジック
+    // ==========================================
+    function getPlanForDateKey(dateKey) {
+      const override = appState.planOverrides[dateKey];
+      if (override && override !== 'auto' && PLAN_TEMPLATES[override]) {
+        return PLAN_TEMPLATES[override];
+      }
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return PLAN_TEMPLATES[getDefaultPlanForDate(dt)];
+    }
+
+    function renderCalendar() {
+      const year = appState.viewYear;
+      const month = appState.viewMonth;
+
+      document.getElementById('calendar-month-label').textContent = `${year}年 ${month + 1}月`;
+
+      const firstDayOfMonth = new Date(year, month, 1);
+      const startWeekday = firstDayOfMonth.getDay(); // 0(日)〜6(土)
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      // 月初までの空白セル
+      for (let i = 0; i < startWeekday; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'h-12 rounded-2xl';
+        grid.appendChild(blank);
+      }
+
+      // 各日付セル
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateObj = new Date(year, month, day);
+        const dateKey = formatDateKey(dateObj);
+        const isSelected = dateKey === appState.selectedDateKey;
+        const isToday = dateKey === todayKey;
+        const isCompleted = !!appState.completedDates[dateKey];
+        const plan = getPlanForDateKey(dateKey);
+        const weekday = dateObj.getDay();
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.dateKey = dateKey;
+
+        let classes = 'h-12 rounded-2xl flex flex-col items-center justify-center relative transition active:scale-95 select-none ';
+
+        if (isSelected) {
+          classes += 'bg-brand-500 text-white shadow-md shadow-brand-500/30 font-extrabold ';
+        } else if (isCompleted) {
+          classes += 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700/70 text-slate-800 dark:text-slate-100 font-bold ';
+        } else if (isToday) {
+          classes += 'bg-brand-50/80 dark:bg-brand-500/15 border border-brand-400 dark:border-brand-500 text-brand-700 dark:text-brand-200 font-extrabold ';
+        } else {
+          classes += 'hover:bg-slate-100 dark:hover:bg-slate-700/60 font-semibold ';
+          if (weekday === 0) classes += 'text-rose-500 dark:text-rose-400 ';
+          else if (weekday === 6) classes += 'text-sky-500 dark:text-sky-400 ';
+        }
+
+        btn.className = classes;
+
+        const dotColor = isSelected ? 'bg-white' : plan.dotClass;
+        const checkMark = isCompleted
+          ? `<span class="absolute top-1 right-1.5 text-[9px] font-black ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}">✓</span>`
+          : '';
+
+        btn.innerHTML = `
+          ${checkMark}
+          <span class="text-xs leading-none">${day}</span>
+          <span class="w-1.5 h-1.5 rounded-full mt-1 ${dotColor}"></span>
+        `;
+
+        btn.addEventListener('click', () => {
+          appState.selectedDateKey = dateKey;
+          saveState();
+          renderCalendar();
+          renderSelectedDayPlan();
+        });
+
+        grid.appendChild(btn);
+      }
+
+      const completedCount = Object.keys(appState.completedDates).filter(k => appState.completedDates[k]).length;
+      document.getElementById('total-completed-badge').textContent = `${completedCount}日達成`;
+    }
+
+    // ==========================================
+    // 6. 選択日のプラン＆種目カード描画
+    // ==========================================
+    function renderSelectedDayPlan() {
+      const dateKey = appState.selectedDateKey;
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
+
+      document.getElementById('selected-date-text').textContent =
+        `${m}月${d}日 (${weekdayNames[dateObj.getDay()]})${dateKey === todayKey ? ' ・ 今日' : ''}`;
+
+      const plan = getPlanForDateKey(dateKey);
+      const badge = document.getElementById('plan-badge');
+      badge.textContent = plan.label;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold ${plan.badgeClass}`;
+
+      document.getElementById('plan-title').textContent = plan.title;
+      document.getElementById('plan-description').textContent = plan.description;
+
+      const isCompleted = !!appState.completedDates[dateKey];
+      const completeBtn = document.getElementById('toggle-complete-btn');
+      const completeIcon = document.getElementById('complete-btn-icon');
+      const completeLabel = document.getElementById('complete-btn-label');
+
+      if (isCompleted) {
+        completeBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition active:scale-95 bg-emerald-500 text-white';
+        completeIcon.textContent = '✓';
+        completeLabel.textContent = '完了済み';
+      } else {
+        completeBtn.className = 'shrink-0 px-3.5 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition active:scale-95 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600';
+        completeIcon.textContent = '○';
+        completeLabel.textContent = '完了にする';
+      }
+
+      const currentOverride = appState.planOverrides[dateKey] || 'auto';
+      document.querySelectorAll('.plan-switch-btn').forEach(btn => {
+        const val = btn.dataset.planOverride;
+        if (val === currentOverride) {
+          btn.className = 'plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0 bg-brand-500 text-white shadow-sm';
+        } else {
+          btn.className = 'plan-switch-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition shrink-0 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600';
+        }
+      });
+
+      const listContainer = document.getElementById('exercise-list');
+      listContainer.innerHTML = '';
+
+      plan.exercises.forEach((ex, idx) => {
+        const progressKey = `${dateKey}_${ex.id}`;
+        if (!Array.isArray(appState.setProgress[progressKey]) || appState.setProgress[progressKey].length !== ex.sets) {
+          appState.setProgress[progressKey] = Array(ex.sets).fill(false);
+        }
+        const setsArr = appState.setProgress[progressKey];
+        const doneSetsCount = setsArr.filter(Boolean).length;
+
+        const card = document.createElement('article');
+        card.className = 'bg-white dark:bg-slate-800/90 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70 transition';
+
+        let setButtonsHtml = '';
+        for (let s = 0; s < ex.sets; s++) {
+          const checked = setsArr[s];
+          setButtonsHtml += `
+            <button type="button" data-set-index="${s}" class="set-dot-btn flex-1 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+              checked
+                ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-brand-400'
+            }">
+              ${checked ? `✓ ${s + 1}セット` : `${s + 1}セット`}
+            </button>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="w-6 h-6 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                <h4 class="text-base font-extrabold">${ex.name}</h4>
+              </div>
+              <p class="text-[11px] font-bold text-brand-600 dark:text-brand-300 mt-1">🎯 ${ex.target} ・ ${ex.repsText}</p>
+            </div>
+            <span class="text-xs font-extrabold ${doneSetsCount === ex.sets ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
+              ${doneSetsCount}/${ex.sets}
+            </span>
+          </div>
+
+          <div class="mt-2.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50 text-xs space-y-1 leading-relaxed">
+            <p><span class="font-bold text-amber-600 dark:text-amber-400">テンポ:</span> ${ex.tempoTip}</p>
+            <p class="text-slate-600 dark:text-slate-300"><span class="font-bold text-slate-700 dark:text-slate-200">フォーム:</span> ${ex.formPoint}</p>
+          </div>
+
+          <!-- セット進捗タップボタン -->
+          <div class="mt-3 flex items-center gap-2">
+            ${setButtonsHtml}
+          </div>
+
+          <!-- クイックタイマー連携ボタン群 ＆ フォーム図解ボタン -->
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            ${
+              ex.workSeconds > 0
+                ? `<button type="button" class="start-work-timer-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
+                     <span>⏱</span>
+                     <span>キープ ${ex.workSeconds}秒</span>
+                   </button>`
+                : `<button type="button" class="start-tempo-guide-btn flex-1 min-w-[130px] py-2.5 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
+                     <span>🎵</span>
+                     <span>3秒-1秒 テンポ</span>
+                   </button>`
+            }
+            <button type="button" class="start-rest-timer-btn py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 text-xs font-extrabold flex items-center justify-center gap-1 active:scale-95 transition">
+              <span>☕</span>
+              <span>休憩 ${ex.restSeconds}秒</span>
+            </button>
+            <button type="button" class="open-form-modal-btn py-2.5 px-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border border-indigo-200 dark:border-indigo-700/70 text-indigo-700 dark:text-indigo-200 text-xs font-extrabold flex items-center justify-center gap-1 active:scale-95 transition">
+              <span>🖼️</span>
+              <span>フォーム図解</span>
+            </button>
+          </div>
+        `;
+
+        // フォーム図解モーダル起動
+        const formModalBtn = card.querySelector('.open-form-modal-btn');
+        if (formModalBtn) {
+          formModalBtn.addEventListener('click', () => {
+            openFormIllustrationModal(ex);
+          });
+        }
+
+        // セットボタンクリックイベント
+        card.querySelectorAll('.set-dot-btn').forEach(dotBtn => {
+          dotBtn.addEventListener('click', () => {
+            const sIdx = Number(dotBtn.dataset.setIndex);
+            setsArr[sIdx] = !setsArr[sIdx];
+            saveState();
+            playTone(setsArr[sIdx] ? 784 : 440, 0.09, 'sine', 0.14);
+
+            if (setsArr.every(Boolean) && !appState.completedDates[dateKey]) {
+              const allDoneInDay = plan.exercises.every(item => {
+                const arr = appState.setProgress[`${dateKey}_${item.id}`];
+                return Array.isArray(arr) && arr.every(Boolean);
+              });
+              if (allDoneInDay) {
+                appState.completedDates[dateKey] = true;
+                saveState();
+                renderCalendar();
+                showToast('全種目クリア！カレンダーに記録しました', '🎉');
+              }
+            }
+            renderSelectedDayPlan();
+          });
+        });
+
+        const workBtn = card.querySelector('.start-work-timer-btn');
+        if (workBtn) {
+          workBtn.addEventListener('click', () => {
+            switchTimerMode('countdown');
+            setCountdownDuration(ex.workSeconds, `${ex.name} キープ`);
+            startCountdown();
+            showToast(`${ex.name}（${ex.workSeconds}秒）スタート`, '⏱');
+          });
+        }
+
+        const tempoBtn = card.querySelector('.start-tempo-guide-btn');
+        if (tempoBtn) {
+          tempoBtn.addEventListener('click', () => {
+            switchTimerMode('tempo');
+            startTempoGuide();
+            showToast(`${ex.name}：3秒下ろす・1秒上げる開始`, '🎵');
+          });
+        }
+
+        const restBtn = card.querySelector('.start-rest-timer-btn');
+        if (restBtn) {
+          restBtn.addEventListener('click', () => {
+            switchTimerMode('countdown');
+            setCountdownDuration(ex.restSeconds, `${ex.name} 後 休憩`);
+            startCountdown();
+            showToast(`休憩タイマー（${ex.restSeconds}秒）スタート`, '☕');
+          });
+        }
+
+        listContainer.appendChild(card);
+      });
+    }
+
+    // ==========================================
+    // 6.5 フォーム図解モーダル制御（別画面表示）
+    // ==========================================
+    function openFormIllustrationModal(exercise) {
+      const modal = document.getElementById('form-modal');
+      const illust = EXERCISE_ILLUSTRATIONS[exercise.id] || {
+        startCaption: '背筋を伸ばし、呼吸を整えて開始姿勢をとります。',
+        endCaption: 'ターゲットの筋肉を意識しながらゆっくり動作を完了させます。',
+        startSvg: '<div class="text-xs text-slate-400">図解準備中</div>',
+        endSvg: '<div class="text-xs text-slate-400">図解準備中</div>'
+      };
+
+      document.getElementById('modal-ex-target').textContent = exercise.target;
+      document.getElementById('modal-ex-title').textContent = exercise.name;
+      document.getElementById('modal-svg-start').innerHTML = illust.startSvg;
+      document.getElementById('modal-svg-end').innerHTML = illust.endSvg;
+      document.getElementById('modal-caption-start').textContent = illust.startCaption;
+      document.getElementById('modal-caption-end').textContent = illust.endCaption;
+      document.getElementById('modal-ex-advice').textContent = `${exercise.tempoTip}。${exercise.formPoint}`;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      playTone(587.33, 0.08, 'sine', 0.14);
+    }
+
+    function closeFormIllustrationModal() {
+      const modal = document.getElementById('form-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==========================================
+    // 7. カウントダウンタイマー＆3秒-1秒テンポガイド制御
+    // ==========================================
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 29; // 約182.21
+    let totalDuration = 45;
+    let remainingSeconds = 45;
+    let countdownInterval = null;
+    let countdownDeadline = null;
+    let lastAnnouncedSecond = null;
+    let isCountdownRunning = false;
+
+    function updateCountdownUI() {
+      const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+      const secs = String(remainingSeconds % 60).padStart(2, '0');
+      document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+
+      const progress = totalDuration > 0 ? remainingSeconds / totalDuration : 0;
+      const offset = RING_CIRCUMFERENCE * (1 - progress);
+      const ring = document.getElementById('timer-ring');
+      ring.style.strokeDashoffset = offset;
+      ring.style.stroke = remainingSeconds <= 5 && isCountdownRunning ? '#f59e0b' : '#1d8cf8';
+
+      const startBtn = document.getElementById('timer-start-btn');
+      startBtn.textContent = isCountdownRunning ? '一時停止' : '開始';
+    }
+
+    function setCountdownDuration(seconds, contextLabel = '休憩 / キープタイマー') {
+      stopCountdown();
+      totalDuration = seconds;
+      remainingSeconds = seconds;
+      document.getElementById('timer-context-label').textContent = contextLabel;
+      updateCountdownUI();
+    }
+
+    function startCountdown() {
+      if (isCountdownRunning) return;
+      if (remainingSeconds <= 0) remainingSeconds = totalDuration;
+      isCountdownRunning = true;
+      countdownDeadline = Date.now() + remainingSeconds * 1000;
+      lastAnnouncedSecond = remainingSeconds;
+      updateCountdownUI();
+
+      // setIntervalの呼び出し遅延や、スマホの画面消灯・バックグラウンド化による
+      // カウントずれを避けるため、毎回「終了予定時刻」から残り時間を再計算する。
+      countdownInterval = setInterval(() => {
+        const nextRemaining = Math.max(0, Math.ceil((countdownDeadline - Date.now()) / 1000));
+        remainingSeconds = nextRemaining;
+
+        if (nextRemaining !== lastAnnouncedSecond) {
+          lastAnnouncedSecond = nextRemaining;
+          if (nextRemaining <= 3 && nextRemaining > 0) {
+            playTone(523.25, 0.08, 'triangle', 0.14);
+          }
+        }
+
+        if (remainingSeconds <= 0) {
+          remainingSeconds = 0;
+          stopCountdown();
+          playTone(880, 0.28, 'sine', 0.24);
+          showToast('タイマー終了！次のセットへ進みましょう', '🔔');
+        }
+        updateCountdownUI();
+      }, 200);
+    }
+
+    function stopCountdown() {
+      // 一時停止時は終了予定時刻との差から残り秒数を確定する。
+      if (isCountdownRunning && countdownDeadline !== null) {
+        remainingSeconds = Math.max(0, Math.ceil((countdownDeadline - Date.now()) / 1000));
+      }
+      isCountdownRunning = false;
+      countdownDeadline = null;
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+      updateCountdownUI();
+    }
+
+    // --- 3秒下ろす・1秒上げる テンポガイド ---
+    let tempoInterval = null;
+    let isTempoRunning = false;
+    let tempoBeat = 0; // 1,2,3 = 下ろす(3秒), 4 = 上げる(1秒)
+    let tempoReps = 0;
+
+    function resetTempoBars() {
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`beat-${i}`);
+        el.className = 'h-2.5 rounded-full bg-slate-800 transition-all duration-150';
+      }
+    }
+
+    function stepTempoBeat() {
+      tempoBeat = (tempoBeat % 4) + 1;
+      resetTempoBars();
+
+      const badge = document.getElementById('tempo-phase-badge');
+      const inst = document.getElementById('tempo-instruction');
+
+      if (tempoBeat <= 3) {
+        for (let b = 1; b <= tempoBeat; b++) {
+          document.getElementById(`beat-${b}`).className = 'h-2.5 rounded-full bg-amber-400 transition-all duration-150';
+        }
+        badge.textContent = `下ろす ${tempoBeat} / 3秒`;
+        badge.className = 'px-2 py-0.5 rounded-md text-xs font-extrabold bg-amber-500/20 text-amber-300';
+        inst.textContent = 'ゆっくり筋肉に負荷をかけながら下ろします…';
+        playTone(440 + tempoBeat * 40, 0.09, 'sine', 0.14);
+      } else {
+        document.getElementById('beat-4').className = 'h-2.5 rounded-full bg-emerald-400 transition-all duration-150';
+        badge.textContent = '上げる 1秒！';
+        badge.className = 'px-2 py-0.5 rounded-md text-xs font-extrabold bg-emerald-500/25 text-emerald-300';
+        inst.textContent = '力強く元の姿勢へ戻します！';
+        tempoReps += 1;
+        document.getElementById('tempo-rep-count').textContent = `レップ数: ${tempoReps} 回`;
+        playTone(784, 0.14, 'triangle', 0.2);
+      }
+    }
+
+    function startTempoGuide() {
+      stopCountdown();
+      if (isTempoRunning) return;
+      isTempoRunning = true;
+      document.getElementById('tempo-toggle-btn').textContent = '停止';
+      tempoBeat = 0;
+      stepTempoBeat();
+      tempoInterval = setInterval(stepTempoBeat, 1000);
+    }
+
+    function stopTempoGuide() {
+      isTempoRunning = false;
+      clearInterval(tempoInterval);
+      tempoInterval = null;
+      document.getElementById('tempo-toggle-btn').textContent = 'リズム開始';
+    }
+
+    function switchTimerMode(mode) {
+      const cdBtn = document.getElementById('mode-countdown-btn');
+      const tpBtn = document.getElementById('mode-tempo-btn');
+      const cdView = document.getElementById('countdown-view');
+      const tpView = document.getElementById('tempo-view');
+
+      if (mode === 'countdown') {
+        stopTempoGuide();
+        cdBtn.className = 'px-3 py-1.5 rounded-lg bg-brand-500 text-white transition';
+        tpBtn.className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+        cdView.classList.remove('hidden');
+        cdView.classList.add('flex');
+        tpView.classList.add('hidden');
+      } else {
+        stopCountdown();
+        tpBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500 text-white transition';
+        cdBtn.className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+        tpView.classList.remove('hidden');
+        cdView.classList.remove('flex');
+        cdView.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // 8. テーマ＆イベントリスナー初期化
+    // ==========================================
+    function applyTheme() {
+      const root = document.documentElement;
+      if (appState.darkMode) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+    }
+
+    function updateSoundUI() {
+      document.getElementById('sound-icon').textContent = appState.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = appState.soundEnabled ? '音ON' : '音OFF';
+    }
+
+    function initApp() {
+      loadState();
+      applyTheme();
+      updateSoundUI();
+      updateCountdownUI();
+      renderCalendar();
+      renderSelectedDayPlan();
+
+      document.getElementById('prev-month-btn').addEventListener('click', () => {
+        appState.viewMonth -= 1;
+        if (appState.viewMonth < 0) {
+          appState.viewMonth = 11;
+          appState.viewYear -= 1;
+        }
+        saveState();
+        renderCalendar();
+      });
+
+      document.getElementById('next-month-btn').addEventListener('click', () => {
+        appState.viewMonth += 1;
+        if (appState.viewMonth > 11) {
+          appState.viewMonth = 0;
+          appState.viewYear += 1;
+        }
+        saveState();
+        renderCalendar();
+      });
+
+      document.getElementById('today-btn').addEventListener('click', () => {
+        const now = new Date();
+        appState.viewYear = now.getFullYear();
+        appState.viewMonth = now.getMonth();
+        appState.selectedDateKey = formatDateKey(now);
+        saveState();
+        renderCalendar();
+        renderSelectedDayPlan();
+        showToast('今日の日付に移動しました', '📅');
+      });
+
+      document.getElementById('toggle-complete-btn').addEventListener('click', () => {
+        const key = appState.selectedDateKey;
+        const nextVal = !appState.completedDates[key];
+        appState.completedDates[key] = nextVal;
+        saveState();
+        renderCalendar();
+        renderSelectedDayPlan();
+        if (nextVal) {
+          playTone(880, 0.16, 'sine', 0.2);
+          showToast('トレーニング完了を記録しました！', '🔥');
+        } else {
+          showToast('完了記録を解除しました', '↩️');
+        }
+      });
+
+      document.querySelectorAll('.plan-switch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const override = btn.dataset.planOverride;
+          appState.planOverrides[appState.selectedDateKey] = override;
+          saveState();
+          renderCalendar();
+          renderSelectedDayPlan();
+          showToast('この日のメニューを更新しました', '✏️');
+        });
+      });
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        appState.darkMode = !appState.darkMode;
+        saveState();
+        applyTheme();
+      });
+
+      document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+        appState.soundEnabled = !appState.soundEnabled;
+        saveState();
+        updateSoundUI();
+        if (appState.soundEnabled) playTone(660, 0.1, 'sine', 0.15);
+      });
+
+      document.getElementById('mode-countdown-btn').addEventListener('click', () => switchTimerMode('countdown'));
+      document.getElementById('mode-tempo-btn').addEventListener('click', () => switchTimerMode('tempo'));
+
+      document.querySelectorAll('.preset-sec-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sec = Number(btn.dataset.preset);
+          setCountdownDuration(sec, `${sec}秒 タイマー`);
+        });
+      });
+
+      document.getElementById('timer-start-btn').addEventListener('click', () => {
+        if (isCountdownRunning) {
+          stopCountdown();
+        } else {
+          startCountdown();
+        }
+      });
+
+      document.getElementById('timer-reset-btn').addEventListener('click', () => {
+        stopCountdown();
+        remainingSeconds = totalDuration;
+        updateCountdownUI();
+      });
+
+      document.getElementById('tempo-toggle-btn').addEventListener('click', () => {
+        if (isTempoRunning) {
+          stopTempoGuide();
+        } else {
+          startTempoGuide();
+        }
+      });
+
+      document.getElementById('tempo-reset-btn').addEventListener('click', () => {
+        stopTempoGuide();
+        tempoReps = 0;
+        tempoBeat = 0;
+        resetTempoBars();
+        document.getElementById('tempo-rep-count').textContent = 'レップ数: 0 回';
+        document.getElementById('tempo-phase-badge').textContent = '準備OK';
+      });
+
+      // フォーム図解モーダル閉じるイベント（×ボタン・戻るボタン・背景タップ）
+      document.getElementById('close-modal-x-btn').addEventListener('click', closeFormIllustrationModal);
+      document.getElementById('close-modal-bottom-btn').addEventListener('click', closeFormIllustrationModal);
+      document.getElementById('form-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'form-modal') {
+          closeFormIllustrationModal();
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+
+  <script>
+    // PWA: HTTPS または localhost で配信されている場合に Service Worker を登録
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch((error) => {
+          console.warn('オフライン機能の登録に失敗しました:', error);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
